@@ -49,6 +49,9 @@ const homeTiles = [
     description: "工具、书单、链接、Prompt 与案例",
   },
 ] as const;
+const headline = "探索 AI 与产品创新的无限可能";
+const headlineUnits = headline.match(/ AI |./gu) ?? [headline];
+
 const researchItems = [
   "AI 产品经理的基础素养与工作流",
   "Agent 产品的信息架构与反馈闭环",
@@ -57,11 +60,18 @@ const researchItems = [
 ---
 
 <BaseLayout>
-  <section class="hero" data-reveal>
+  <section class="hero">
     <div class="container hero-grid">
       <div class="hero-copy">
         <p class="eyebrow">AI Product Digital Garden</p>
-        <h1><span class="hand">Kleebug</span><span>探索 AI 与产品创新的无限可能</span></h1>
+        <h1 aria-label={`Kleebug ${headline}`}>
+          <span class="hand">Kleebug</span>
+          <span class="headline" aria-hidden="true">
+            {headlineUnits.map((unit, index) => (
+              <span style={`--step: ${index}`}>{unit}</span>
+            ))}
+          </span>
+        </h1>
         <p class="hero-intro">
           是个有温度的AI产品数字花园，记录AI实践、技术探索与产品创新旅程
         </p>
@@ -95,17 +105,17 @@ const researchItems = [
       </div>
       <aside class="hero-workbench" aria-label="Kleebug 内容工作台">
         <div class="desk-shadow" aria-hidden="true"></div>
-        <a class="bench-item bench-project" href="/projects/">
+        <a class="bench-item bench-project" data-preview="Dify / Q&A" href="/projects/">
           <span>PROJECT</span>
           <strong>Dify 管理问答</strong>
           <small>过程 / 权限 / 反馈闭环</small>
         </a>
-        <a class="bench-item bench-article" href="/articles/">
+        <a class="bench-item bench-article" data-preview="AI roadmap" href="/articles/">
           <span>ARTICLE</span>
           <strong>AI 产品学习地图</strong>
           <small>路线 / 方法 / 复盘</small>
         </a>
-        <a class="bench-item bench-resource" href="/resources/">
+        <a class="bench-item bench-resource" data-preview="Starter kit" href="/resources/">
           <span>RESOURCE</span>
           <strong>Starter Kit</strong>
           <small>工具 / Prompt / 案例</small>
@@ -123,7 +133,7 @@ const researchItems = [
     </div>
   </section>
 
-  <section class="container section" data-reveal>
+  <section class="container section">
     <SectionHeading
       eyebrow="Start here"
       title="从这几块开始逛"
@@ -145,7 +155,7 @@ const researchItems = [
 
   {
     featuredArticles.length > 0 && (
-      <section class="container section" data-reveal>
+      <section class="container section">
         <SectionHeading
           eyebrow="Featured"
           title="精选文章"
@@ -163,7 +173,7 @@ const researchItems = [
 
   {
     representativeProjects.length > 0 && (
-      <section class="container section projects-band" data-reveal>
+      <section class="container section projects-band">
         <SectionHeading
           eyebrow="Projects"
           title="精选项目"
@@ -179,7 +189,7 @@ const researchItems = [
     )
   }
 
-  <section class="container section closing surface" data-reveal>
+  <section class="container section closing surface">
     <p class="eyebrow">Keep building</p>
     <h2>这里不追求一次写完，而是让内容持续变得更清楚。</h2>
     <p>
@@ -190,26 +200,49 @@ const researchItems = [
 </BaseLayout>
 
 <script>
-  const revealItems = document.querySelectorAll<HTMLElement>("[data-reveal]");
+  const bench = document.querySelector<HTMLElement>(".hero-workbench")!;
+  const terminal = bench.querySelector(".bench-terminal strong")!;
+  const idle = terminal.textContent;
+  const motion = matchMedia("(prefers-reduced-motion: no-preference)");
+  const mouse = matchMedia("(hover: hover) and (pointer: fine) and (min-width: 761px)");
 
-  if ("IntersectionObserver" in window) {
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            entry.target.setAttribute("data-visible", "true");
-            observer.unobserve(entry.target);
-          }
-        });
-      },
-      { rootMargin: "0px 0px -12% 0px", threshold: 0.12 },
-    );
-
-    revealItems.forEach((item) => observer.observe(item));
-  } else {
-    revealItems.forEach((item) => item.setAttribute("data-visible", "true"));
+  function updateBench() {
+    const active = bench.querySelector<HTMLElement>(".bench-item:focus-visible")
+      ?? (mouse.matches ? bench.querySelector<HTMLElement>(".bench-item:hover") : null);
+    const label = active?.dataset.preview ?? idle;
+    if (terminal.textContent === label) return;
+    terminal.textContent = label;
+    if (motion.matches && "animate" in terminal) {
+      terminal.animate([{ opacity: 0, transform: "translateY(5px)" }, { opacity: 1, transform: "none" }],
+        { duration: 220, easing: "ease-out" });
+    }
   }
 
+  for (const event of ["pointerover", "pointerleave", "focusin", "focusout"]) {
+    bench.addEventListener(event, () => requestAnimationFrame(updateBench));
+  }
+  mouse.addEventListener("change", updateBench);
+
+  let frame = 0;
+  bench.addEventListener("pointermove", (event) => {
+    if (!motion.matches || !mouse.matches || event.pointerType !== "mouse" || frame) return;
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      const bounds = bench.getBoundingClientRect();
+      bench.style.setProperty("--x", String((event.clientX - bounds.left) / bounds.width - 0.5));
+      bench.style.setProperty("--y", String((event.clientY - bounds.top) / bounds.height - 0.5));
+    });
+  });
+
+  function resetDepth() {
+    cancelAnimationFrame(frame);
+    frame = 0;
+    bench.style.removeProperty("--x");
+    bench.style.removeProperty("--y");
+  }
+  bench.addEventListener("pointerleave", resetDepth);
+  mouse.addEventListener("change", resetDepth);
+  motion.addEventListener("change", resetDepth);
 </script>
 
 <style>
@@ -335,7 +368,7 @@ const researchItems = [
       linear-gradient(135deg, rgb(var(--color-accent-rgb) / 0.16), transparent 68%),
       rgb(255 250 241 / 0.98);
     box-shadow: 0 16px 34px rgb(73 54 28 / 0.14);
-    transform: scale(1.08);
+    transform: translateY(-2px) scale(1.025);
   }
 
   .hero-research li span {
@@ -411,12 +444,15 @@ const researchItems = [
     padding: var(--space-5);
     text-decoration: none;
     transition:
-      transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1),
+      scale 160ms ease-out,
+      translate 420ms var(--ease-settle),
+      transform 360ms var(--ease-settle),
       box-shadow 220ms ease,
       border-color 220ms ease;
   }
 
-  .bench-item:hover {
+  .bench-item:is(:hover, :focus-visible) {
+    z-index: 6;
     border-color: rgb(var(--color-accent-rgb) / 0.34);
     box-shadow: var(--shadow-hover);
     color: var(--color-primary);
@@ -458,7 +494,7 @@ const researchItems = [
     background: rgb(217 106 71 / 0.2);
   }
 
-  .bench-project:hover {
+  .bench-project:is(:hover, :focus-visible) {
     transform: translateY(-8px) rotate(-3deg);
   }
 
@@ -476,7 +512,7 @@ const researchItems = [
     background: rgb(125 179 201 / 0.22);
   }
 
-  .bench-article:hover {
+  .bench-article:is(:hover, :focus-visible) {
     transform: translateY(-8px) rotate(3deg);
   }
 
@@ -495,7 +531,7 @@ const researchItems = [
     background: rgb(244 196 110 / 0.3);
   }
 
-  .bench-resource:hover {
+  .bench-resource:is(:hover, :focus-visible) {
     transform: translateY(-8px) rotate(1deg);
   }
 
@@ -575,33 +611,114 @@ const researchItems = [
     font-weight: 900;
   }
 
-  [data-reveal] {
-    opacity: 0;
-    transition: opacity 320ms ease;
-  }
-
-  [data-reveal][data-visible="true"] {
-    opacity: 1;
+  .bench-orbit,
+  .bench-terminal {
+    pointer-events: none;
   }
 
   @media (prefers-reduced-motion: no-preference) {
-    .bench-orbit {
-      animation: float-soft 5s ease-in-out infinite alternate;
+    .hero-copy > :not(h1),
+    .hero-copy h1 > .hand,
+    .hero-workbench > * {
+      animation: arrive 740ms cubic-bezier(0.22, 0.68, 0.24, 1) var(--arrive-delay) backwards;
+    }
+
+    .hero-copy .eyebrow { --arrive-delay: 60ms; }
+    .hero-copy h1 .hand { --arrive-delay: 210ms; }
+    .hero-intro { --arrive-delay: 1060ms; }
+    .hero-research { --arrive-delay: 1220ms; }
+
+    .headline > span {
+      animation: type-in 180ms ease-out calc(360ms + var(--step) * 56ms) backwards;
+    }
+
+    @keyframes type-in {
+      from { opacity: 0; }
+    }
+
+    .desk-shadow { --arrive-delay: 140ms; }
+    .bench-project { --arrive-delay: 260ms; }
+    .bench-article { --arrive-delay: 370ms; }
+    .bench-resource { --arrive-delay: 480ms; }
+    .bench-terminal { --arrive-delay: 590ms; }
+    .bench-orbit { --arrive-delay: 700ms; }
+
+    @keyframes arrive {
+      from { opacity: 0; translate: 0 22px; }
+    }
+
+    .bench-orbit,
+    .bench-terminal {
+      transition: translate 520ms var(--ease-settle), rotate 420ms var(--ease-settle);
+    }
+
+    .bench-orbit::before,
+    .bench-orbit::after,
+    .bench-terminal span {
+      transition: transform 460ms var(--ease-settle);
+    }
+
+    .bench-terminal span {
+      transform-origin: left;
+    }
+
+    .hero-workbench:has(.bench-project:is(:hover, :focus-visible)) {
+      --turn: -16deg;
+      --line: 0.68;
+    }
+
+    .hero-workbench:has(.bench-article:is(:hover, :focus-visible)) {
+      --turn: 20deg;
+      --line: 0.84;
+    }
+
+    .hero-workbench:has(.bench-resource:is(:hover, :focus-visible)) {
+      --turn: -32deg;
+      --line: 0.52;
+    }
+
+    .bench-orbit::before {
+      transform: rotate(calc(18deg + var(--turn, 0deg)));
+    }
+
+    .bench-orbit::after {
+      transform: rotate(calc(-24deg - var(--turn, 0deg)));
+    }
+
+    .bench-terminal span:first-child {
+      transform: scaleX(var(--line, 1));
+    }
+
+    .bench-terminal span:nth-child(3) {
+      transform: scaleX(calc(2 - var(--line, 1)));
     }
 
     .bench-terminal {
-      animation: float-soft 6s ease-in-out 500ms infinite alternate;
+      rotate: calc(var(--turn, 0deg) * -0.15);
+    }
+
+    .bench-project { --depth: 9px; }
+    .bench-resource { --depth: 14px; }
+    .bench-article { --depth: 6px; }
+    .bench-terminal { --depth: -10px; }
+    .bench-orbit { --depth: 24px; }
+
+    .hero-workbench > :is(.bench-item, .bench-terminal, .bench-orbit) {
+      translate: calc(var(--x, 0) * var(--depth)) calc(var(--y, 0) * var(--depth));
+    }
+
+    .map-tile::before {
+      transition: transform 460ms var(--ease-settle);
+    }
+
+    .map-tile:is(:hover, :focus-visible)::before {
+      transform: translate(-8px, -6px) rotate(32deg);
     }
   }
 
-  @keyframes float-soft {
-    from {
-      translate: 0 0;
-    }
-
-    to {
-      translate: 0 -10px;
-    }
+  @media (prefers-reduced-motion: reduce) {
+    .research-marquee { overflow-x: auto; }
+    .research-set[aria-hidden] { display: none; }
   }
 
   .section {
@@ -623,7 +740,9 @@ const researchItems = [
     padding: var(--space-6);
     text-decoration: none;
     transition:
-      transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1),
+      scale 160ms ease-out,
+      translate 420ms var(--ease-settle),
+      transform 360ms var(--ease-settle),
       box-shadow 220ms ease,
       border-color 220ms ease,
       background 220ms ease;
@@ -641,7 +760,7 @@ const researchItems = [
     transform: rotate(18deg);
   }
 
-  .map-tile:hover {
+  .map-tile:is(:hover, :focus-visible) {
     border-color: rgb(var(--color-accent-rgb) / 0.34);
     background: rgb(255 250 241 / 0.96);
     box-shadow: var(--shadow-hover);
@@ -746,10 +865,13 @@ const researchItems = [
     }
 
     .bench-orbit {
-      left: 48%;
-      top: 44%;
-      width: 78px;
-      height: 78px;
+      left: auto;
+      right: 8px;
+      top: 58px;
+      width: 64px;
+      height: 64px;
+      border-radius: 20px;
+      transform: rotate(-8deg);
     }
 
     .projects-band {
